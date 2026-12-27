@@ -4,9 +4,11 @@
 #include<iostream>
 #include<string>
 #include<fstream>
+#include<chrono>
+#include<ctime>
 void bank::create()// Creates a new account
 {
-    int ac;
+    int ac,attempts=0;
     std::string pass,name;
     float balance;
     std::ofstream fout("acc.txt",std::ios::app);
@@ -17,9 +19,9 @@ void bank::create()// Creates a new account
     balance=setbal();
     Account a1; 
     pass=a1.setpass();
-    Account a(ac,name,balance,pass);
+    Account a(ac,name,balance,pass,attempts);
     accounts[ac]=a;
-    fout<<a.getname()<<"  "<<a.getacno()<<"  "<<a.getbal()<<"  "<<a.getpass()<<std::endl;//writes to file which stores the data of all accounts
+    fout<<a.getname()<<"  "<<a.getacno()<<"  "<<a.getbal()<<"  "<<a.getpass()<<a.getattempts()<<std::endl;//writes to file which stores the data of all accounts
     fout.close();
 }
 float bank::setbal()// to check whether the balance is valid or not
@@ -235,12 +237,12 @@ void bank::transferad()
 void bank::loadfromfile()// to get datas to unordered map from the file 
 {
     std::string name , pass;
-    int acno;
+    int acno,attempts;
     float bal;
     std::ifstream fin("acc.txt");
-    while(fin>>name>>acno>>bal>>pass)
+    while(fin>>name>>acno>>bal>>pass>>attempts)
     {
-        Account a(acno,name,bal,pass);
+        Account a(acno,name,bal,pass,attempts);
         accounts[acno]=a;
     }
     fin.close();
@@ -250,7 +252,7 @@ void bank::rewritefile()// which writes the datas to the file
     std::ofstream fout("acc.txt");
     for(const auto& x:accounts)
     {
-        fout<<x.second.getname()<<"  "<<x.second.getacno()<<"  "<<x.second.getbal()<<"  "<<x.second.getpass()<<std::endl;
+        fout<<x.second.getname()<<"  "<<x.second.getacno()<<"  "<<x.second.getbal()<<"  "<<x.second.getpass()<<" "<<x.second.getattempts()<<std::endl;
     }
     fout.close();
 }
@@ -283,15 +285,18 @@ void bank::start()
             break;
         } 
     } while (n<1||n>3);
-    
+    rewritefile();
 }
+
 void bank::loginad()
 {
+    Account a;
     std::cout<<"---------------Admin--Login------------------"<<std::endl;
-    std::string passadmin;
-    std::cout<<"Enter the password : "<<std::endl;
-    std::cin>>passadmin;
-    if(passadmin=="Admin@223")
+    std::string passadmin,orig;
+    passadmin=a.inpass();
+    std::ifstream fin("ad.txt");
+    fin>>orig;
+    if(a.checkpass(passadmin,orig))
     {
         menuad();
     }
@@ -305,20 +310,30 @@ void bank::login()
 {
     std::cout<<"---------------------User--Login---------------"<<std::endl;
     int ac=getac();
-    Account a;
-    std::string password=a.inpass();
-    if(a.checkpass(password,accounts[ac].getpass()))
+    accounts[ac].checkattempts(ac);
+    int attempts=accounts[ac].getattempts();
+    if(attempts<3)
     {
-        currentindex=ac;
-        menuser();
+        Account a;
+        std::string password=a.inpass();
+        if(a.checkpass(password,accounts[ac].getpass()))
+        {
+            currentindex=ac;
+            menuser();
+        }
+        else
+        {
+            attempts=attempts+1;
+            accounts[ac].setattempts(attempts,ac);
+            std::cout<<"Wrong Password !"<<std::endl;
+            start();
+        }
+
     }
     else
     {
-        std::cout<<"Wrong Password !"<<std::endl;;
-        std::cout<<password.size();
-        start();
+        std::cout<<"This account is locked for 24 hours !!"<<std::endl;
     }
-
 }
 void bank::menuser()
 {
